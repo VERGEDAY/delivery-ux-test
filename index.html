@@ -1057,6 +1057,13 @@ input{font:inherit}
 .tabbar button{color:#666;font-weight:500}
 .tabbar button.on{color:#111;font-weight:800}
 
+
+.pdiff{margin-top:6px;font-size:12.5px;display:inline-flex;gap:4px;align-items:center;padding:3px 7px;border-radius:5px}
+.pdiff.up{background:#fff1e6;color:#d9480f}.pdiff.up span{color:#8a6a55;font-weight:500}
+.pdiff.same{background:#e6f8f0;color:#0c8a5b}
+.pinfo{margin:12px 16px 0;padding:11px 14px;border-radius:12px;background:#f6f7f8;font-size:13.5px;display:flex;gap:6px;align-items:center}
+.pinfo b{margin-left:auto;color:#d9480f;white-space:nowrap}
+
 /* moderator panel */
 .mod{position:fixed;right:16px;top:16px;width:300px;background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);z-index:999;font-size:13px;padding:14px;display:none}
 .mod.open{display:block}
@@ -1090,7 +1097,7 @@ html[lang=en] .ftoast .m{font-size:14.5px}
   <h4>🧪 테스트 진행자 패널 <button onclick="toggleMod()">✕</button></h4>
   <label>참가자 ID</label><input id="pid" placeholder="P01" oninput="S.pid=this.value">
   <label>버전</label>
-  <select id="ver" onchange="S.ver=this.value"><option value="A">A안 (원본)</option><option value="B">B안 (수정본 - 준비중)</option></select>
+  <select id="ver" onchange="S.ver=this.value"><option value="A">A안 (원본)</option><option value="B">B안 (수정본: 지도 탭)</option></select>
   <label>배달 상황 (지도·라이더)</label>
   <select id="cond" onchange="setCond(this.value)"><option value="auto">자동 (시간대 기준)</option><option value="normal">원활</option><option value="peak">저녁 피크</option><option value="rain">비</option><option value="rainpeak">비 + 저녁 피크</option></select>
   <label>교통 상황 (먼 곳 배달 지연)</label>
@@ -1212,7 +1219,7 @@ const PART_OPTS = [{n:'한마리',p:0},{n:'순살',p:3000},{n:'윙봉',p:2000},{
 /* ---------------- 상태 ---------------- */
 const S = {
   lang:'ko',
-  stack:[], pid:'', ver:'A', coupon:false, couponUse:true, deadline:Date.now()+15*60*1000,
+  stack:[], pid:'', ver:'B', coupon:false, couponUse:true, deadline:Date.now()+15*60*1000,
   cart:{store:'yupgi', items:[{key:'y1|',id:'y1',name:'엽기메뉴',opt:'',price:14000,qty:1,emo:'🍲',bg:'red'}]},
   orders:[{store:'yupgi',title:'엽기메뉴 1개',total:14000,date:'11.19 (수)',status:'배달완료'},{store:'yupgi',title:'로제메뉴 1개 외 1개',total:18500,date:'11.08 (토)',status:'배달완료'}],
   dlv:'alddeul', pay:'bpay', reqSpoon:true, rider:'문 앞에 두고 벨 눌러주세요', log:[], toastHidden:{}, popupDone:false, start:Date.now()
@@ -1393,6 +1400,7 @@ store(id){
     <div class="rw" style="margin:0"><span class="k">알뜰배달 ${W}</span><div><b style="font-size:16px">${s.time.replace('약 ','')}</b><span class="lt">가장 저렴해요</span><div style="margin-top:6px"><span class="club0">배민클럽 배달팁 0원</span><s>1,000원</s></div></div><span style="margin-left:auto;align-self:center">${I.down}</span></div>
   </div>
   ${ts?`<button class="tsbar" data-log="가게 타임세일 바" onclick="openTimeSale('가게 바','${id}')">${I.alarm}<em>5,000원~12,000원</em> 타임세일<span style="margin-left:auto">${I.chev}</span></button>`:''}
+  <div class="pinfo" data-log="매장가격 비교 안내">🏪 <span>메뉴마다 매장 가격과의 차이를 보여드려요</span><b>${avgDiff(id)?`평균 +${won(avgDiff(id))}`:'매장과 같은 가격'}</b></div>
   <div class="hscroll revs">${['고민을 하다가 시켰는데 너무 잘 한 선택이었어요. 바삭하고 따뜻하게 왔어요!','항상 시켜먹는 곳이에요. 배달도 빠르고 양도 많아요 👍','포장 꼼꼼하고 맛있어요. 재주문 의사 있습니다.'].map(t=>`<div class="rev" data-log="리뷰 카드"><div class="im">${food(s.emo,s.bg||'warm',40)}</div><div><span class="star">★★★★★</span><p>${t.length>40?t.slice(0,38)+'…':t}</p></div></div>`).join('')}</div>
   <div style="margin:4px 16px 10px;border:1.5px solid #eee;border-radius:14px;padding:14px;font-size:14px"><b>✨ REVIEW EVENT ✨</b><div style="color:#666;margin-top:4px">리뷰 약속하고 사이드 메뉴 받아가세요!</div></div>
   <div class="hscroll mtabs" id="mtabs"><button class="mtab s" data-log="메뉴 검색">${I.search}</button>${tabs.map((t,i)=>`<button class="mtab ${i?'':'on'}" data-log="메뉴탭:${t}" onclick="jumpSec(${i},this)">${t}</button>`).join('')}</div>
@@ -1869,12 +1877,16 @@ function storeCard(id,s){
       ${s.recent?`<div class="recent">🕑 최근 ${s.recent}번 주문한 가게</div>`:''}
     </div></div></button>`;
 }
+// 매장 가격과의 차이 (테스트용 임의값). '매장과 같은 가격' 가게는 0원.
+function storeDiff(sid,m){ const st=STORES[sid]; if((st.tags||[]).includes('매장과 같은 가격')) return 0; return [0,500,1000,1000,1500,2000][hashStr(m.id)%6]; }
+function avgDiff(sid){ const ms=STORES[sid].menu; return Math.round(ms.reduce((a,m)=>a+storeDiff(sid,m),0)/ms.length/100)*100; }
+function diffHTML(sid,m){ const d=storeDiff(sid,m); return `<div class="pdiff ${d?'up':'same'}"><b>${d?`매장보다 +${won(d)}`:'매장과 같은 가격'}</b>${d?` <span>매장가 ${won(m.price-d)}</span>`:''}</div>`; }
 function menuRow(sid,m,ts){
   const tags=[m.rank?`인기 ${m.rank}위`:'',m.owner?'사장님 추천':''].filter(Boolean);
   return `<button class="mitem" data-log="메뉴:${m.name}" onclick="openMenu('${sid}','${m.id}')"><div class="l">
     ${tags.length?`<div class="mtags">${tags.map(t=>`<span>${t}</span>`).join('')}</div>`:''}
     <div class="nm">${m.name}</div>${m.desc?`<div class="ds">${m.desc}</div>`:''}
-    <div class="pr">${won(m.price)}</div>${ts&&m.price>=10000?`<div class="ts"><small>타임세일가</small> ${won(tsPrice(m.price))}</div>`:''}
+    <div class="pr">${won(m.price)}</div>${diffHTML(sid,m)}${ts&&m.price>=10000?`<div class="ts"><small>타임세일가</small> ${won(tsPrice(m.price))}</div>`:''}
     ${m.rv?`<div class="rv">리뷰 ${m.rv}</div>`:''}</div>
     <div class="im">${food(m.emo,m.bg||'gray',64)}<span class="plus">${I.plus}</span></div></button>`;
 }
@@ -1932,7 +1944,7 @@ function openMenu(sid,mid){
       <div style="height:200px;position:relative">${food(m.emo,m.bg||'gray',110)}<button class="xbtn" style="background:#fff;border-radius:50%;top:12px" data-log="메뉴시트 닫기" onclick="closeOverlay()">${I.x}</button></div>
       <div style="padding:18px 16px;border-bottom:8px solid #f4f5f6"><div style="font-size:22px;font-weight:900">${m.name}</div>${m.desc?`<div style="color:#888;margin-top:6px">${m.desc}</div>`:''}
         <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:17px"><b>가격</b><span><b>${won(m.price)}</b>${ts?`<span style="color:#F04452;font-weight:800;margin-left:6px">타임세일가 ${won(tsPrice(m.price))}</span>`:''}</span></div>
-        ${ts?`<div style="font-size:12.5px;color:#999;margin-top:6px;text-align:right">* 타임세일 할인은 20,000원 이상 주문 시 결제 단계에서 적용돼요</div>`:''}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:6px">${diffHTML(sid,m)}</div>${ts?`<div style="font-size:12.5px;color:#999;margin-top:6px;text-align:right">* 타임세일 할인은 20,000원 이상 주문 시 결제 단계에서 적용돼요</div>`:''}</div>
       ${m.opt?`<div class="opt-h"><b>부위 선택</b><span class="req">필수</span></div>${PART_OPTS.map((o,i)=>`<button class="opt" data-log="옵션:${o.n}" onclick="menuSel.opt=${i};overlay._draw()"><span class="radio ${menuSel.opt===i?'on':''}"></span><span style="flex:1">${o.n}</span><span style="color:#666">${o.p?'+'+won(o.p):'추가비용없음'}</span></button>`).join('')}`:''}
       <div class="opt-h" style="padding-bottom:18px"><b>수량</b><div class="qty"><button data-log="옵션:수량-" onclick="menuSel.qty=Math.max(1,menuSel.qty-1);overlay._draw()">−</button><span>${menuSel.qty}</span><button data-log="옵션:수량+" onclick="menuSel.qty++;overlay._draw()">+</button></div></div>
     </div><div class="ft"><div style="display:flex;justify-content:space-between;font-size:14px;color:#555;margin-bottom:8px"><span>배달최소주문금액</span><span>${won(STORES[sid].min)}</span></div><button class="btn-mint" data-log="메뉴 담기" onclick="addToCart()">${won(unit*menuSel.qty)} 담기</button></div>`;};
@@ -1988,7 +2000,7 @@ function toast(msg){const old=document.querySelector('.toast');if(old)old.remove
 // 화면은 한국어로 그리고, 영어 모드일 때 화면에 붙는 모든 텍스트를 사전/패턴으로 바꿉니다.
 // data-log(테스트 로그) 라벨은 언어와 상관없이 한국어로 남아 A/B·언어 간 비교가 쉽습니다.
 const KO = /[가-힣]/;
-const EN_DICT = {"창천중학교": "Changcheon Middle School", "광성고등학교": "Gwangseong High School", "신석초등학교": "Sinseok Elementary School", "마포세무서": "Mapo Tax Office", "신수동 주민센터": "Sinsu-dong Community Center", "노고산 (104.5m)": "Nogosan (104.5m)", "현대백화점": "Hyundai Dept. Store", "연세대학교": "Yonsei Univ.", "신촌동": "Sinchon-dong", "신수로": "Sinsu-ro", "경의중앙": "Gyeongui","간이 지도 (인터넷 지도를 불러오지 못했어요)": "Simple map (couldn't load the online map)", "서강대학교": "Sogang Univ.", "이화여자대학교": "Ewha Womans Univ.", "신수동": "Sinsu-dong", "대흥동": "Daeheung-dong", "노고산동": "Nogosan-dong", "창전동": "Changjeon-dong", "현석동": "Hyeonseok-dong", "염리동": "Yeomni-dong", "신촌": "Sinchon", "한강": "Han River", "신촌로": "Sinchon-ro", "백범로": "Baekbeom-ro", "서강로": "Seogang-ro", "독막로": "Dongmak-ro", "대흥로": "Daeheung-ro", "마포대로": "Mapo-daero", "강변북로": "Gangbyeonbuk-ro", "와우산로": "Wausan-ro", "경의선숲길": "Gyeongui Line Forest Park", "서강대로 이동": "Go to Sogang Univ.","이 구역 배달 상황": "Delivery in this area", "이 구역은 라이더가 충분해요": "Plenty of riders in this area", "도로가 원활해요": "Roads are clear", "도로가 조금 붐벼서 먼 곳은 배달이 늦어질 수 있어요": "Roads are a bit busy, so deliveries from far away may be late", "출근 시간이라 차가 막혀서 배달이 늦어질 수 있어요": "Morning rush hour: traffic may delay delivery", "퇴근 시간이라 차가 막혀서 배달이 늦어질 수 있어요": "Evening rush hour: traffic may delay delivery", "테스트용: 서강대 주변 가게만 표시돼요": "For this test, only stores around Sogang Univ. are shown", "서강대로 이동": "Go to Sogang Univ.","지도": "Map", "내 주변 배달 상황": "Delivery near you", "배달 원활": "Smooth", "조금 지연": "Slight delay", "지연 예상": "Delays likely", "반경 1km 라이더": "Riders within 1km", "대기 중인 주문": "Orders waiting", "예상 추가 시간": "Extra time", "없음": "None", "지금은 라이더가 충분해요": "Plenty of riders right now", "저녁 시간이라 주문이 몰리고 있어요": "Dinner peak: lots of orders right now", "비가 와서 라이더가 부족해요": "It's raining, so riders are scarce", "비가 오고 저녁 시간이라 라이더가 많이 부족해요": "Rain and dinner peak: very few riders", "🛵 라이더": "🛵 Riders", "🟩 혼잡도": "🟩 Busyness", "🍽️ 음식점": "🍽️ Restaurants", "전체": "All", "가게 보기": "View store", "위치 확인 중…": "Finding your location…", "지도를 불러오지 못했어요.": "Couldn't load the map.", "인터넷 연결을 확인해 주세요.": "Please check your connection.", "서울 밖이라 기본 위치(서강대)로 보여드려요": "You're outside Seoul, so we're showing the default location (Sogang Univ.)", "위치 권한이 없어 기본 위치로 보여드려요": "No location permission, so we're showing the default location", "위치를 사용할 수 없어 기본 위치로 보여드려요": "Location unavailable, so we're showing the default location",
+const EN_DICT = {"메뉴마다 매장 가격과의 차이를 보여드려요": "We show how each menu price differs from the in-store price","창천중학교": "Changcheon Middle School", "광성고등학교": "Gwangseong High School", "신석초등학교": "Sinseok Elementary School", "마포세무서": "Mapo Tax Office", "신수동 주민센터": "Sinsu-dong Community Center", "노고산 (104.5m)": "Nogosan (104.5m)", "현대백화점": "Hyundai Dept. Store", "연세대학교": "Yonsei Univ.", "신촌동": "Sinchon-dong", "신수로": "Sinsu-ro", "경의중앙": "Gyeongui","간이 지도 (인터넷 지도를 불러오지 못했어요)": "Simple map (couldn't load the online map)", "서강대학교": "Sogang Univ.", "이화여자대학교": "Ewha Womans Univ.", "신수동": "Sinsu-dong", "대흥동": "Daeheung-dong", "노고산동": "Nogosan-dong", "창전동": "Changjeon-dong", "현석동": "Hyeonseok-dong", "염리동": "Yeomni-dong", "신촌": "Sinchon", "한강": "Han River", "신촌로": "Sinchon-ro", "백범로": "Baekbeom-ro", "서강로": "Seogang-ro", "독막로": "Dongmak-ro", "대흥로": "Daeheung-ro", "마포대로": "Mapo-daero", "강변북로": "Gangbyeonbuk-ro", "와우산로": "Wausan-ro", "경의선숲길": "Gyeongui Line Forest Park", "서강대로 이동": "Go to Sogang Univ.","이 구역 배달 상황": "Delivery in this area", "이 구역은 라이더가 충분해요": "Plenty of riders in this area", "도로가 원활해요": "Roads are clear", "도로가 조금 붐벼서 먼 곳은 배달이 늦어질 수 있어요": "Roads are a bit busy, so deliveries from far away may be late", "출근 시간이라 차가 막혀서 배달이 늦어질 수 있어요": "Morning rush hour: traffic may delay delivery", "퇴근 시간이라 차가 막혀서 배달이 늦어질 수 있어요": "Evening rush hour: traffic may delay delivery", "테스트용: 서강대 주변 가게만 표시돼요": "For this test, only stores around Sogang Univ. are shown", "서강대로 이동": "Go to Sogang Univ.","지도": "Map", "내 주변 배달 상황": "Delivery near you", "배달 원활": "Smooth", "조금 지연": "Slight delay", "지연 예상": "Delays likely", "반경 1km 라이더": "Riders within 1km", "대기 중인 주문": "Orders waiting", "예상 추가 시간": "Extra time", "없음": "None", "지금은 라이더가 충분해요": "Plenty of riders right now", "저녁 시간이라 주문이 몰리고 있어요": "Dinner peak: lots of orders right now", "비가 와서 라이더가 부족해요": "It's raining, so riders are scarce", "비가 오고 저녁 시간이라 라이더가 많이 부족해요": "Rain and dinner peak: very few riders", "🛵 라이더": "🛵 Riders", "🟩 혼잡도": "🟩 Busyness", "🍽️ 음식점": "🍽️ Restaurants", "전체": "All", "가게 보기": "View store", "위치 확인 중…": "Finding your location…", "지도를 불러오지 못했어요.": "Couldn't load the map.", "인터넷 연결을 확인해 주세요.": "Please check your connection.", "서울 밖이라 기본 위치(서강대)로 보여드려요": "You're outside Seoul, so we're showing the default location (Sogang Univ.)", "위치 권한이 없어 기본 위치로 보여드려요": "No location permission, so we're showing the default location", "위치를 사용할 수 없어 기본 위치로 보여드려요": "Location unavailable, so we're showing the default location",
 "신수동 81-136": "81-136 Sinsu-dong",
 "배민클럽 ✦": "Baemin Club ✦",
 "배민클럽": "Baemin Club",
@@ -2270,6 +2282,10 @@ const EN_DICT = {"창천중학교": "Changcheon Middle School", "광성고등학
 };
 const P = n => '₩'+n;
 const EN_PATS = [
+[/^매장보다 \+([\d,]+)원$/, (m,a)=>'+₩'+a+' vs. in-store'],
+[/^매장가 ([\d,]+)원$/, (m,a)=>'In-store ₩'+a],
+[/^평균 \+([\d,]+)원$/, (m,a)=>'Avg. +₩'+a],
+
 [/^(.+)역$/, (m,a)=>({신촌:'Sinchon',이대:'Ewha Univ.',대흥:'Daeheung',광흥창:'Gwangheungchang',공덕:'Gongdeok',서강대:'Sogang Univ.',상수:'Sangsu',아현:'Ahyeon',마포:'Mapo'}[a]||a)+' Stn.'],
 
 [/^서강대 주변 음식점 (\d+)곳$/, (m,a)=>a+' restaurants around Sogang Univ.'],
